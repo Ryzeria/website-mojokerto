@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGIS Mojokerto - Sistem Informasi Geografis</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="shortcut icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Memuat WebGIS Mojokerto</div>
+        <div class="loading-subtext">Mohon tunggu sebentar...</div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Notification -->
+    <div class="notification" id="notification">
+        <i class="fas fa-check-circle"></i>
+        <span id="notificationText"></span>
+    </div>
+
+    <!-- Map Title -->
+    <div class="map-title">
+        <img src="logo.png" alt="Logo" class="logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+        <i class="fas fa-globe-asia" style="display: none;"></i>
+        <span>WebGIS Kabupaten & Kota Mojokerto</span>
+    </div>
+
+    <!-- Layer Panel -->
+    <div class="layer-panel">
+        <div class="layer-header" onclick="togglePanel()">
+            <span><i class="fas fa-layer-group"></i> Layer Control</span>
+            <i class="fas fa-chevron-down"></i>
+        </div>
+        <div class="layer-content">
+            <!-- Control Buttons -->
+            <div class="control-buttons">
+                <button class="btn btn-primary" onclick="selectAllLayers()">
+                    <i class="fas fa-check-double"></i> Pilih Semua
+                </button>
+                <button class="btn btn-secondary" onclick="deselectAllLayers()">
+                    <i class="fas fa-times"></i> Batalkan Semua
+                </button>
+                <button class="btn btn-primary" onclick="zoomToAllLayers()">
+                    <i class="fas fa-expand"></i> Zoom Semua Layer
+                </button>
+            </div>
+
+            <!-- Filter Wilayah -->
+            <div class="filter-section">
+                <label><i class="fas fa-filter"></i> Filter Wilayah</label>
+                <select id="wilayahFilter" onchange="filterWilayah()">
+                    <option value="all">Semua Wilayah</option>
+                    <option value="kabupaten">Kabupaten Mojokerto</option>
+                    <option value="kota">Kota Mojokerto</option>
+                </select>
+            </div>
+
+            <!-- Filter Kecamatan -->
+            <div class="filter-section">
+                <label><i class="fas fa-map-marked-alt"></i> Filter Kecamatan</label>
+                <select id="kecamatanFilter" onchange="filterKecamatan()">
+                    <option value="all">Semua Kecamatan</option>
+                </select>
+            </div>
+
+            <!-- Layer Groups -->
+            <div id="layerGroups"></div>
+        </div>
+    </div>
+
+    <!-- Logo Container -->
+    <div class="logo-container">
+        <div class="logo-box" title="Kabupaten Mojokerto">
+            <img src="Kabupaten_Mojokerto.png" alt="Kabupaten Mojokerto" onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=text-align:center;font-size:11px;font-weight:bold;color:#1e88e5;><i class=fas fa-university style=font-size:25px;margin-bottom:5px;></i><div>Kab. MJK</div></div>';">
+        </div>
+        <div class="logo-box" title="Kota Mojokerto">
+            <img src="Kota_Mojokerto.png" alt="Kota Mojokerto" onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=text-align:center;font-size:11px;font-weight:bold;color:#e65100;><i class=fas fa-city style=font-size:25px;margin-bottom:5px;></i><div>Kota MJK</div></div>';">
+        </div>
+    </div>
+
+    <!-- Tools Panel -->
+    <div class="tools-panel">
+        <button class="tool-btn" onclick="toggleMeasurement()" title="Ukur Jarak">
+            <i class="fas fa-ruler"></i>
+        </button>
+        <button class="tool-btn" onclick="getCurrentLocation()" title="Lokasi Saya">
+            <i class="fas fa-location-arrow"></i>
+        </button>
+        <button class="tool-btn" onclick="clearMeasurements()" title="Hapus Pengukuran">
+            <i class="fas fa-trash"></i>
+        </button>
+        <div class="tool-divider"></div>
+        <button class="tool-btn" onclick="toggleDarkMode()" id="darkModeBtn" title="Dark Mode">
+            <i class="fas fa-moon"></i>
+        </button>
+        <button class="tool-btn" onclick="showHelp()" title="Bantuan">
+            <i class="fas fa-question-circle"></i>
+        </button>
+        <button class="tool-btn" onclick="showAbout()" title="Tentang">
+            <i class="fas fa-info-circle"></i>
+        </button>
+        <button class="tool-btn" onclick="generateReport()" title="Export Laporan">
+            <i class="fas fa-file-download"></i>
+        </button>
+    </div>
+
+    <!-- Basemap Selector -->
+    <div class="basemap-selector">
+        <div class="basemap-header" onclick="toggleBasemap()">
+            <span><i class="fas fa-map"></i> Basemap</span>
+            <i class="fas fa-chevron-down"></i>
+        </div>
+        <div class="basemap-list" id="basemapList">
+            <!-- Basemap items will be added here -->
+        </div>
+    </div>
+
+    <!-- Coordinate Display -->
+    <div class="coordinate-display">
+        <span class="coord-label">Koordinat:</span>
+        <span class="coord-label">Lat:</span>
+        <span class="coord-value" id="coordLat">-</span>
+        <span class="coord-label">Long:</span>
+        <span class="coord-value" id="coordLng">-</span>
+        <span class="coord-separator">|</span>
+        <span class="coord-label">E:</span>
+        <span class="coord-value" id="coordE">-</span>
+        <span class="coord-label">N:</span>
+        <span class="coord-value" id="coordN">-</span>
+        <span class="utm-zone">(UTM Zone 49S)</span>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend" id="legend">
+        <div class="legend-title" onclick="toggleLegend()">
+            <i class="fas fa-info-circle"></i>
+            <span>Legenda</span>
+            <i class="fas fa-chevron-down"></i>
+        </div>
+        <div class="legend-content" id="legendContent"></div>
+    </div>
+
+    <!-- Measurement Info -->
+    <div class="measurement-info" id="measurementInfo" style="display: none;">
+        <div class="measurement-header">
+            <i class="fas fa-ruler"></i>
+            <span>Hasil Pengukuran</span>
+            <button onclick="closeMeasurementInfo()" class="close-btn">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="measurement-content">
+            <div class="measurement-row">
+                <span class="measurement-label">Total Jarak:</span>
+                <span class="measurement-value" id="totalDistance">0 m</span>
+            </div>
+            <div class="measurement-row">
+                <span class="measurement-label">Jumlah Titik:</span>
+                <span class="measurement-value" id="pointCount">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal About -->
+    <div class="modal" id="modalAbout">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-info-circle"></i> Tentang WebGIS Mojokerto</h2>
+                <button class="modal-close" onclick="closeModal('modalAbout')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>WebGIS Mojokerto adalah sistem informasi geografis berbasis web yang menyediakan data spasial untuk Kabupaten dan Kota Mojokerto.</p>
+                <h3>Fitur Utama:</h3>
+                <ul>
+                    <li><i class="fas fa-check"></i> Peta interaktif dengan multiple basemap</li>
+                    <li><i class="fas fa-check"></i> Filter berdasarkan wilayah dan kecamatan</li>
+                    <li><i class="fas fa-check"></i> Pengukuran jarak dan area</li>
+                    <li><i class="fas fa-check"></i> Deteksi lokasi pengguna (Geolocation)</li>
+                    <li><i class="fas fa-check"></i> Export data ke berbagai format</li>
+                    <li><i class="fas fa-check"></i> Visualisasi data penduduk dengan heatmap</li>
+                    <li><i class="fas fa-check"></i> Dark Mode untuk kenyamanan mata</li>
+                </ul>
+                <p><strong>Versi:</strong> 2.0.0</p>
+                <p><strong>Terakhir Update:</strong> 2025</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Help -->
+    <div class="modal" id="modalHelp">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-question-circle"></i> Bantuan</h2>
+                <button class="modal-close" onclick="closeModal('modalHelp')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <h3>Cara Menggunakan WebGIS:</h3>
+                <div class="help-item">
+                    <h4><i class="fas fa-layer-group"></i> Layer Control</h4>
+                    <p>Gunakan panel di kiri untuk mengaktifkan/menonaktifkan layer peta, mengatur opacity, dan zoom ke layer tertentu.</p>
+                </div>
+                <div class="help-item">
+                    <h4><i class="fas fa-filter"></i> Filter</h4>
+                    <p>Filter data berdasarkan wilayah (Kabupaten/Kota) atau kecamatan tertentu menggunakan dropdown filter.</p>
+                </div>
+                <div class="help-item">
+                    <h4><i class="fas fa-ruler"></i> Pengukuran Jarak</h4>
+                    <p>Klik tombol ruler di tools panel, lalu klik di peta untuk membuat titik. Jarak akan dihitung otomatis. Klik tombol trash untuk menghapus.</p>
+                </div>
+                <div class="help-item">
+                    <h4><i class="fas fa-location-arrow"></i> Lokasi Saya</h4>
+                    <p>Klik tombol lokasi untuk mendeteksi posisi Anda saat ini di peta menggunakan GPS.</p>
+                </div>
+                <div class="help-item">
+                    <h4><i class="fas fa-moon"></i> Dark Mode</h4>
+                    <p>Klik tombol moon untuk mengaktifkan mode gelap yang nyaman untuk mata saat malam hari.</p>
+                </div>
+                <div class="help-item">
+                    <h4><i class="fas fa-file-download"></i> Export</h4>
+                    <p>Klik tombol download untuk mengunduh data dalam format PDF, CSV, Excel atau TXT.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Export -->
+    <div class="modal" id="modalExport">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-file-download"></i> Export Laporan</h2>
+                <button class="modal-close" onclick="closeModal('modalExport')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Pilih format export yang diinginkan:</p>
+                <div class="export-options">
+                    <button class="export-btn" onclick="exportToPDF()">
+                        <i class="fas fa-file-pdf"></i>
+                        <span>Export ke PDF</span>
+                    </button>
+                    <button class="export-btn" onclick="exportToCSV()">
+                        <i class="fas fa-file-csv"></i>
+                        <span>Export ke CSV</span>
+                    </button>
+                    <button class="export-btn" onclick="exportToExcel()">
+                        <i class="fas fa-file-excel"></i>
+                        <span>Export ke Excel</span>
+                    </button>
+                    <button class="export-btn" onclick="exportToTXT()">
+                        <i class="fas fa-file-alt"></i>
+                        <span>Export ke TXT</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- jsPDF for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script src="script.js"></script>
+</body>
+</html>
